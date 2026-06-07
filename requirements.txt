@@ -1,0 +1,15 @@
+anthropic>=0.40.0
+pandas>=2.2.0
+openpyxl>=3.1.0          # read .xlsx, and WRITE the output workbook
+xlrd>=2.0.1              # read legacy .xls (xlrd 2.x is .xls-only)
+pdfplumber>=0.11.0       # PDF text extraction
+pypdf>=4.0.0             # PDF metadata / password handling
+pydantic>=2.6.0
+typer>=0.12.0
+rich>=13.7.0
+python-dotenv>=1.0.0
+tenacity>=8.2.0
+openai>=1.40.0           # only for the optional Gemini free-tier backend
+fastapi>=0.110.0         # web frontend backend (web/app.py)
+uvicorn[standard]>=0.29.0  # ASGI server for the web backend
+python-multipart>=0.0.9  # multipart/form-data uploads for FastAPI

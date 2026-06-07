@@ -1,0 +1,27 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# tool output (keep the dir, ignore generated reports)
+output/*
+!output/.gitkeep
+
+# persistent merchant->category cache
+*.sqlite
+*.sqlite3
+.cache/
+
+# real statements should never be committed
+tests/fixtures/*.pdf
+samples/IDBI BK MAMTA STMT 25-26.xls
+
+# web frontend (Node)
+frontend/node_modules/
+frontend/dist/

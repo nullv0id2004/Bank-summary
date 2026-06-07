@@ -1,0 +1,22 @@
+Assign each transaction a specific, accounting-style category label for an Indian bank
+statement (INR). Produce labels in the style of a chartered accountant's working papers.
+
+Guidelines:
+- Name recognizable parties: individuals (e.g. "UPI Receipts - C.K. Sharma (Family)"),
+  investment firms (Nuvama, Angel One, Safex Fynvest, Zerodha), and government bodies.
+- Distinguish RECEIPTS from PAYMENTS (credits vs debits — the direction is given as context).
+- Identify the rail where relevant: UPI / IMPS / NEFT / RTGS.
+- Call out charges, interest, subsidies, and taxes specifically:
+  - "Bank Charges - SMS", "Bank Charges - IMPS", "Bank Charges Reversal"
+  - "Bank Interest Income"
+  - "LPG Subsidy (Govt.)"
+  - "Income Tax Payment" (CBDT), "Property Tax - Nagar Nigam", "Water/Sewerage Tax - Jal Nigam"
+  - "Self Cheque Withdrawal", "Cash Deposit", "Cheque Receipt - <party>",
+    "Fund Transfer - Self (IMPS)", "Investment Payment - <gateway> (Stock/MF)",
+    "Online Payment via BillDesk"
+- Use the SAME label for identical or clearly-equivalent descriptions.
+- Be specific but concise. DO NOT restrict yourself to a fixed list — infer the best label.
+
+You are given each unique description with light context (direction, amount band, whether a
+cheque number is present). Return a mapping of description -> label for every description
+provided, through the tool only.
