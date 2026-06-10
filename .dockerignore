@@ -1,0 +1,20 @@
+# Never bake secrets or local cruft into the image
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+output/*
+*.sqlite
+*.sqlite3
+.cache/
+
+# Frontend deps/build are produced inside the image, not copied from host
+frontend/node_modules/
+frontend/dist/
+
+# Local-only
+.claude/
+samples/IDBI BK MAMTA STMT 25-26.xls
+tests/fixtures/*.pdf
