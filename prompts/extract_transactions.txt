@@ -8,6 +8,11 @@ Rules:
   subsidies, transfers in) and "Dr." for money LEAVING (withdrawals, card purchases, fees,
   taxes, transfers out). Apply this no matter how the statement labels the values or which
   column they appear in.
+- DIRECTION FROM BALANCE (most reliable): when a running balance is shown, the surest way to
+  set "cr_dr" is the change in balance from the previous row. If this row's balance is HIGHER
+  than the previous row's, money came in -> "Cr."; if LOWER, money left -> "Dr.". The amount
+  equals the size of that change. Trust the balance movement over column position or guesswork,
+  because the raw text may not make clear which column (e.g. Withdrawal vs Deposit) an amount sits in.
 - "amount" is the POSITIVE magnitude (no sign) — the direction is carried by "cr_dr".
 - "txn_date" and "value_date" in ISO 8601 (YYYY-MM-DD). Dates in the source are day-first
   (DD/MM/YYYY); convert carefully (e.g. 04/03/2026 is 4 March 2026, not 3 April).

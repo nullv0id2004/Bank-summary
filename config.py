@@ -29,7 +29,7 @@ ESCALATION_MODEL = "claude-sonnet-4-6"  # only on a PDF reconciliation failure
 # all of these. Extraction still auto-escalates to ESCALATION_MODEL on a PDF
 # reconciliation failure.
 EXTRACT_MODEL = DEFAULT_MODEL           # PDF extraction, metadata, Excel layout fallback
-CATEGORIZE_MODEL = ESCALATION_MODEL     # accounting-style category labels
+CATEGORIZE_MODEL = DEFAULT_MODEL        # accounting-style category labels (Haiku for cost/speed)
 REVIEW_MODEL = ESCALATION_MODEL         # clarification questions
 
 MODEL_PRICING_KEY = {
@@ -52,7 +52,11 @@ DATE_ORDER = "dayfirst"                  # India default; override per bank if n
 # --- Thresholds -------------------------------------------------------------
 TEXT_LAYER_MIN_CHARS = 100              # PDF: below this avg/page -> reject as scanned
 TEXT_LAYER_PROBE_PAGES = 3
-EXTRACTION_PAGE_CHUNK_SIZE = 8          # PDF extraction chunking (output-token bound)
+EXTRACTION_PAGE_CHUNK_SIZE = 2          # PDF extraction chunking (output-token bound).
+# Dense UPI statements run ~25-40 txns/page with long reference strings; at ~70 output
+# tokens/row a chunk must stay well under MAX_EXTRACTION_OUTPUT_TOKENS. 2 pages keeps a
+# comfortable margin so chunks rarely truncate (a truncated chunk wastes its full output
+# budget). pdf_extract still splits-and-retries any chunk that truncates anyway.
 METADATA_PAGES = 2                      # leading PDF pages sent for metadata
 MAX_EXTRACTION_OUTPUT_TOKENS = 8000
 RECON_TOLERANCE = "0.05"               # Decimal

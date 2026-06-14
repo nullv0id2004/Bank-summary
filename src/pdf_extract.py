@@ -124,12 +124,69 @@ def _extract_metadata(client: LLMClient, pages: list[str], model: str,
     )
 
 
-def _chunk(pages: list[str], size: int):
-    for start in range(0, len(pages), size):
-        group = pages[start:start + size]
-        text = "\n\n".join(p for p in group if p.strip())
-        if text.strip():
-            yield start + 1, start + len(group), text
+# Hard ceiling for the single-page truncation retry. A page denser than this
+# can't be recovered by splitting (already one page), so we give it more room.
+_MAX_SINGLE_PAGE_OUTPUT_TOKENS = 16000
+
+
+def _ranges(n_pages: int, size: int):
+    """Yield (lo, hi) half-open 0-based page ranges of at most `size` pages."""
+    for start in range(0, n_pages, size):
+        yield start, min(start + size, n_pages)
+
+
+def _range_request(system: str, metadata: StatementMetadata, pages: list[str],
+                   lo: int, hi: int, max_tokens: int) -> ToolRequest | None:
+    text = "\n\n".join(p for p in pages[lo:hi] if p.strip())
+    if not text.strip():
+        return None
+    return ToolRequest(
+        custom_id=f"txn-{lo}-{hi}",
+        system=system,
+        user_text=(
+            "Extract every transaction from the following statement text "
+            f"(pages {lo + 1}-{hi}). Currency {metadata.currency}; dates are "
+            f"day-first (DD/MM/YYYY):\n\n{text}"
+        ),
+        tool=EXTRACT_TRANSACTIONS_TOOL,
+        max_tokens=max_tokens,
+    )
+
+
+def _is_usable(result: dict | None) -> bool:
+    """A truncated tool response comes back as an empty/keyless dict; a real
+    (even empty) extraction carries the 'transactions' key."""
+    return bool(result) and "transactions" in result
+
+
+def _extract_range(client: LLMClient, system: str, metadata: StatementMetadata,
+                   pages: list[str], lo: int, hi: int, model: str,
+                   max_tokens: int = MAX_EXTRACTION_OUTPUT_TOKENS) -> list[dict]:
+    """Extract one page range, splitting and retrying if the response truncates."""
+    req = _range_request(system, metadata, pages, lo, hi, max_tokens)
+    if req is None:
+        return []
+    result = client.run_tool_requests(model, [req])[0]
+    if _is_usable(result):
+        return result.get("transactions", []) or []
+
+    # Truncated or failed. Split the range and retry each half independently.
+    if hi - lo > 1:
+        mid = lo + (hi - lo) // 2
+        log.warning("Pages %d-%d truncated; splitting into %d-%d and %d-%d.",
+                    lo + 1, hi, lo + 1, mid, mid + 1, hi)
+        return (_extract_range(client, system, metadata, pages, lo, mid, model, max_tokens)
+                + _extract_range(client, system, metadata, pages, mid, hi, model, max_tokens))
+
+    # A single page that still truncates: retry once with a larger budget.
+    if max_tokens < _MAX_SINGLE_PAGE_OUTPUT_TOKENS:
+        log.warning("Page %d still truncating; retrying at %d output tokens.",
+                    lo + 1, _MAX_SINGLE_PAGE_OUTPUT_TOKENS)
+        return _extract_range(client, system, metadata, pages, lo, hi, model,
+                              _MAX_SINGLE_PAGE_OUTPUT_TOKENS)
+
+    log.error("Page %d could not be fully extracted even at max budget; rows may be lost.", lo + 1)
+    return (result or {}).get("transactions", []) or []
 
 
 def extract(source: "SourceDoc", client: LLMClient, model: str
@@ -138,29 +195,28 @@ def extract(source: "SourceDoc", client: LLMClient, model: str
     metadata = _extract_metadata(client, pages, model, source)
 
     system = load_prompt("extract_transactions")
-    reqs = [
-        ToolRequest(
-            custom_id=f"txn-{i}",
-            system=system,
-            user_text=(
-                "Extract every transaction from the following statement text "
-                f"(pages {lo}-{hi}). Currency {metadata.currency}; dates are "
-                f"day-first (DD/MM/YYYY):\n\n{text}"
-            ),
-            tool=EXTRACT_TRANSACTIONS_TOOL,
-            max_tokens=MAX_EXTRACTION_OUTPUT_TOKENS,
-        )
-        for i, (lo, hi, text) in enumerate(_chunk(pages, EXTRACTION_PAGE_CHUNK_SIZE))
-    ]
+    # Initial pass: chunk the document and run it in one go (batched if enabled).
+    chunks = [(lo, hi) for lo, hi in _ranges(len(pages), EXTRACTION_PAGE_CHUNK_SIZE)]
+    reqs, req_ranges = [], []
+    for lo, hi in chunks:
+        req = _range_request(system, metadata, pages, lo, hi, MAX_EXTRACTION_OUTPUT_TOKENS)
+        if req is not None:
+            reqs.append(req)
+            req_ranges.append((lo, hi))
     results = client.run_tool_requests(model, reqs)
 
+    raw_rows: list[dict] = []
+    for (lo, hi), result in zip(req_ranges, results):
+        if _is_usable(result):
+            raw_rows.extend(result.get("transactions", []) or [])
+        else:
+            # Truncated/failed chunk — recover it by splitting that range.
+            raw_rows.extend(_extract_range(client, system, metadata, pages, lo, hi, model))
+
     txns: list[Transaction] = []
-    for result in results:
-        if not result:
-            continue
-        for raw in result.get("transactions", []):
-            t = _to_transaction(raw)
-            if t is not None:
-                txns.append(t)
+    for raw in raw_rows:
+        t = _to_transaction(raw)
+        if t is not None:
+            txns.append(t)
     log.info("PDF adapter extracted %d transaction(s) from %d page(s).", len(txns), len(pages))
     return txns, metadata

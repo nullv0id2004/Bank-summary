@@ -73,10 +73,18 @@ def mask_for_log(text: str) -> str:
     return re.sub(r"\d{4,}", lambda m: "*" * (len(m.group()) - 4) + m.group()[-4:], text)
 
 
+# The bank identifies itself in the leading header ("ICICI BANK LIMITED"); the
+# transaction rows below can carry counterparty bank codes (IFSC/NEFT refs like
+# "NEFT-HDFCN5...") that must not be mistaken for the statement's own bank.
+BANK_HEADER_LINES = 15
+
+
 def _bank_from(text: str) -> str | None:
-    upper = (text or "").upper()
+    header = "\n".join((text or "").upper().splitlines()[:BANK_HEADER_LINES])
     for token, display in BANK_NAMES.items():
-        if token in upper:
+        # Word-boundary match: a token embedded in a reference code
+        # ("HDFCN52025..." / "HDFC0001234") has no boundary, so it won't match.
+        if re.search(rf"\b{re.escape(token)}\b", header):
             return display
     return None
 

@@ -208,6 +208,12 @@ class LLMClient:
             )
         resp = _call()
         self.cost.record(model, resp.usage, batch=False)
+        if resp.stop_reason == "max_tokens":
+            log.warning(
+                "Response for %s hit max_tokens (%d) and was truncated — the tool "
+                "JSON is likely incomplete and rows may be lost. Reduce the chunk size.",
+                req.custom_id, req.max_tokens,
+            )
         return _tool_input_from_message(resp)
 
     # ---- Gemini backend (JSON-output mode) ----------------------------- #
